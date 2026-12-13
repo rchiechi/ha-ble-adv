@@ -364,7 +364,7 @@
         "no_nm": "Nincs éjszakai mód",
         "nm_as_effect": "Éjszakai mód effektként",
         "nm_as_second_light": "Éjszakai mód második fényként",
-        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)"
+        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)",
         "br_after_ct": "Fényerő újraküldése a színhőmérséklet után"
       }
     }

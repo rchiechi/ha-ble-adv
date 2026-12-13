@@ -364,7 +364,7 @@
         "no_nm": "Bez nočného režimu",
         "nm_as_effect": "Nočný režim ako efekt",
         "nm_as_second_light": "Nočný režim ako druhé svetlo",
-        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)"
+        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)",
         "br_after_ct": "Znovu odoslať jas po teplote farby"
       }
     }

@@ -364,7 +364,7 @@
         "no_nm": "Без ночного режима",
         "nm_as_effect": "Ночной режим как эффект",
         "nm_as_second_light": "Ночной режим как второй свет",
-        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)"
+        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)",
         "br_after_ct": "Повторно отправлять яркость после цветовой температуры"
       }
     }
