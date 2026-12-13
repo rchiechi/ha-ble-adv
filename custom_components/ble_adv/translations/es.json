@@ -364,6 +364,7 @@
         "no_nm": "Sin modo noche",
         "nm_as_effect": "Modo noche como efecto",
         "nm_as_second_light": "Modo noche como segunda luz",
+        "explicit_on_off": "Explicit ON/OFF (light toggle only devices)"
         "br_after_ct": "Reenviar el brillo después de la temperatura de color"
       }
     }

@@ -5,7 +5,7 @@
 from copy import copy
 
 import pytest
-from ble_adv.codecs.models import BleAdvAdvertisement, BleAdvCodec, BleAdvEncCmd
+from ble_adv.codecs.models import BleAdvAdvertisement, BleAdvCodec, BleAdvEncCmd, BleAdvEntAttr
 
 from . import CODECS, _TestEncoderBase, _TestEncoderBaseParams, _TestEncoderFull, _TestEncoderFullAll
 
@@ -1014,3 +1014,57 @@ def test_consolidate_plus() -> None:
     assert enc_cmd4.arg3 == 0x03
     assert codec.consolidate(copy(enc_cmd4), enc_cmd3) is None
     assert codec.consolidate(copy(enc_cmd1), enc_cmd4) is not None
+
+
+CWW_ON = {"sub_type": "cww", "on": True, "cold": 1.0, "warm": 0.5}
+CWW_OFF = {"sub_type": "cww", "on": False, "cold": 1.0, "warm": 0.5}
+NM = "cmd: 0x23, param: 0x00, args: [0,0,0]"
+TOGGLE = "cmd: 0x10, param: 0x00, args: [0,0,0]"
+
+
+@pytest.mark.parametrize(
+    ("codec_id", "chg_attrs", "attrs", "expected"),
+    [
+        # ON: Night Mode (always ON) then Brightness / CT
+        ("lampsmart_pro_v2/r", ["on"], CWW_ON, [NM, "cmd: 0x21, param: 0x00, args: [0,255,127]"]),
+        ("lampsmart_pro_v2", ["on"], CWW_ON, [NM, "cmd: 0x21, param: 0x00, args: [0,255,127]"]),
+        ("fanlamp_pro_v1", ["on"], CWW_ON, [NM, "cmd: 0x21, param: 0x00, args: [255,127,0]"]),
+        # ON with forced refresh of Brightness / CT: both translators match, the queue only keeps the last one
+        (
+            "lampsmart_pro_v2/r",
+            ["on", "cold", "warm"],
+            CWW_ON,
+            [NM, "cmd: 0x21, param: 0x00, args: [0,255,127]", "cmd: 0x21, param: 0x00, args: [0,255,127]"],
+        ),
+        # OFF: Night Mode (always ON) then Toggle
+        ("lampsmart_pro_v2/r", ["on"], CWW_OFF, [NM, TOGGLE]),
+        ("lampsmart_pro_v2", ["on"], CWW_OFF, [NM, TOGGLE]),
+        ("fanlamp_pro_v1", ["on"], CWW_OFF, [NM, TOGGLE]),
+        # Brightness / CT change while ON: unchanged
+        ("lampsmart_pro_v2/r", ["cold", "warm"], CWW_ON, ["cmd: 0x21, param: 0x00, args: [0,255,127]"]),
+    ],
+)
+def test_explicit_on_off(codec_id: str, chg_attrs: list[str], attrs: dict, expected: list[str]) -> None:
+    """Explicit ON / OFF set: Night Mode is used as state reset for devices handling 0x10 / 0x11 as toggle."""
+    ent_attr = BleAdvEntAttr(chg_attrs, attrs, "light", 0)
+    assert [repr(enc_cmd) for enc_cmd in CODECS[codec_id].ent_to_enc(ent_attr, "explicit_on_off")] == expected
+
+
+def test_explicit_on_off_others() -> None:
+    """Explicit ON / OFF set: second light, fan and reverse translations are the same as in default set."""
+    codec = CODECS["lampsmart_pro_v2/r"]
+    for ent_attr in [
+        BleAdvEntAttr(["on"], {"on": True}, "light", 1),
+        BleAdvEntAttr(["dir"], {"sub_type": "6speed", "on": True, "dir": True}, "fan", 0),
+    ]:
+        assert codec.ent_to_enc(ent_attr, "explicit_on_off") == codec.ent_to_enc(ent_attr, BleAdvCodec.DEF_TRANS_NAME)
+        assert len(codec.ent_to_enc(ent_attr, "explicit_on_off")) == 1
+    for cmd in [0x09, 0x10, 0x11, 0x12, 0x21, 0x23, 0x31, 0x6F]:
+        enc_cmd = BleAdvEncCmd(cmd)
+        assert codec.enc_to_ent(enc_cmd, "explicit_on_off") == codec.enc_to_ent(enc_cmd, BleAdvCodec.DEF_TRANS_NAME)
+    # Standard codec: reverse ON / OFF are kept
+    codec = CODECS["lampsmart_pro_v2"]
+    for cmd in [0x10, 0x11]:
+        enc_cmd = BleAdvEncCmd(cmd)
+        assert len(codec.enc_to_ent(enc_cmd, "explicit_on_off")) == 1
+        assert codec.enc_to_ent(enc_cmd, "explicit_on_off") == codec.enc_to_ent(enc_cmd, BleAdvCodec.DEF_TRANS_NAME)

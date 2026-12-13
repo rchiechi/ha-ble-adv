@@ -355,6 +355,12 @@ class Trans:
         self._scopy = (attr_ent, dests, factor, modulo)
         return self
 
+    def with_ent(self, ent: EntityMatcher) -> Self:
+        """Return a copy of this translator triggered by another Entity Matcher, with same encoder command and copies."""
+        trans = copy.copy(self)
+        trans.ent = ent
+        return trans
+
     def no_direct(self) -> Self:
         """Do not consider this translator for direct translation."""
         self.direct = False

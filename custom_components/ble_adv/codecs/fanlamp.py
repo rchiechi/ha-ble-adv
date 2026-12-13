@@ -75,7 +75,36 @@ class FanLampEncoder(BleAdvCodec):
         nm_as_sl.delete(BleAdvEncCmd(0x12)).delete(BleAdvEncCmd(0x13))
         nm_as_sl.replace(Trans(LightCmd(1).act(ATTR_ON, ATTR_CMD_TOGGLE), EncCmd(0x23)))
         self.add_translator_set("nm_as_second_light", nm_as_sl)
+
+        self.add_translator_set("explicit_on_off", self._get_explicit_on_off_set(translators))
         return self
+
+    @staticmethod
+    def _get_explicit_on_off_set(translators: list[Trans]) -> TranslatorSet:
+        """Build the 'explicit_on_off' set, for devices handling ALL of 0x09 / 0x10 / 0x11 as main light TOGGLE.
+
+        On such devices the Night Mode (0x23) is the only command that reliably switches the main light ON
+        (dimmed) whatever its previous state, so that it is used as a state reset before each command:
+          * ON:  Night Mode (0x23), then Brightness / Color Temperature (0x21), which is only considered when ON
+          * OFF: Night Mode (0x23), then Toggle (0x10)
+        The commands are emitted in the order of the translators and are queued one after the other.
+        """
+        light_on = [Trans(LightCmd().act(ATTR_ON, True), EncCmd(0x23)).no_reverse()]
+        light_off = [
+            Trans(LightCmd().act(ATTR_ON, False), EncCmd(0x23)).no_reverse(),
+            Trans(LightCmd().act(ATTR_ON, False), EncCmd(0x10)).no_reverse(),
+        ]
+        others: list[Trans] = []
+        for trans in translators:
+            if trans.direct and (trans.enc.matches(BleAdvEncCmd(0x10)) or trans.enc.matches(BleAdvEncCmd(0x11))):
+                # Standard ON / OFF direct translators are replaced, only their reverse part is kept if any
+                others.extend(TranslatorSet().add_rev_only_trans([trans]))
+                continue
+            if trans.direct and trans.enc.matches(BleAdvEncCmd(0x21)):
+                # Force the sending of Brightness / Color Temperature each time the light is switched ON
+                light_on.append(trans.with_ent(CTLightCmd().act(ATTR_ON, True)).no_reverse())
+            others.append(trans)
+        return TranslatorSet([*light_on, *light_off, *others])
 
 
 class FanLampEncoderV1Base(FanLampEncoder):
